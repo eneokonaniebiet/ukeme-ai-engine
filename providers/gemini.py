@@ -22,8 +22,9 @@ from tools.assistant_tools import (
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+from core.persona import UKEME_PERSONA
+
 FALLBACK_MODELS = [
-    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
 ]
@@ -101,7 +102,7 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
     async with httpx.AsyncClient(timeout=120) as client:
         for _ in range(5):
             payload = {
-                "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                "system_instruction": {"parts": [{"text": UKEME_PERSONA}]},
                 "contents": contents,
                 "tools": TOOL_DECLARATIONS,
                 "generationConfig": {
@@ -112,7 +113,10 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
 
             data = await post_with_fallback(client, headers, payload)
 
-            candidate = data["candidates"][0]["content"]
+            candidates = data.get("candidates", [])
+            if not candidates or "content" not in candidates[0]:
+                raise RuntimeError(f"Gemini blocked or returned no content: {data}")
+            candidate = candidates[0]["content"]
             parts = candidate.get("parts", [])
             contents.append(candidate)
 

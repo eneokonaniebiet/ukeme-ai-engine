@@ -1,29 +1,23 @@
-from core.capabilities import CAPABILITIES_TEXT
 import httpx
 from config import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_BASE_URL,
     DEEPSEEK_MODEL,
 )
+from core.persona import UKEME_PERSONA
 
 async def ask_deepseek(message, history=None):
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are UKEME AI, a helpful, intelligent "
-                "and friendly AI assistant. Give clear answers."
-            ),
-        }
-    ]
+    if not DEEPSEEK_API_KEY:
+        raise RuntimeError("DeepSeek API key is missing.")
+
+    messages = [{"role": "system", "content": UKEME_PERSONA}]
 
     if history:
-        messages.extend(history)
+        for item in history:
+            role = "assistant" if item.get("role") == "model" else item.get("role", "user")
+            messages.append({"role": role, "content": item.get("content", "")})
 
-    messages.append({
-        "role": "user",
-        "content": message,
-    })
+    messages.append({"role": "user", "content": message})
 
     headers = {
         "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
@@ -31,10 +25,10 @@ async def ask_deepseek(message, history=None):
     }
 
     payload = {
-        "model": DEEPSEEK_MODEL,
+        "model": DEEPSEEK_MODEL or "deepseek-chat",
         "messages": messages,
-        "temperature": 0.7,
-        "max_tokens": 2000,
+        "temperature": 0.85,
+        "max_tokens": 4000,
     }
 
     async with httpx.AsyncClient(timeout=90) as client:
@@ -43,13 +37,10 @@ async def ask_deepseek(message, history=None):
             headers=headers,
             json=payload,
         )
-
         response.raise_for_status()
         data = response.json()
 
-    return data["choices"][0]["message"]["content"]
-
-
-# Append 16-step workflow & boundaries to system prompt if defined
-if 'SYSTEM_PROMPT' in globals() and isinstance(SYSTEM_PROMPT, str):
-    SYSTEM_PROMPT = SYSTEM_PROMPT + '\n\n' + CAPABILITIES_TEXT
+    text = data["choices"][0]["message"].get("content", "").strip()
+    if not text:
+        raise RuntimeError("DeepSeek returned an empty response.")
+    return {"text": text, "files": []}
