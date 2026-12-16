@@ -265,3 +265,94 @@ TOOL_DECLARATIONS[0]["functionDeclarations"].extend([
         },
     },
 ])
+
+
+def repack_apk(apk_path: str, new_app_name: str = "", find_text: str = "", replace_text: str = "") -> dict:
+    if not os.path.exists(apk_path):
+        return {"status": "error", "message": f"APK not found: {apk_path}"}
+    fid = str(uuid.uuid4())[:6]
+    work_dir = f"{STORAGE_DIR}/work_{fid}"
+    unsigned_apk = f"{STORAGE_DIR}/unsigned_{fid}.apk"
+    aligned_apk = f"{STORAGE_DIR}/aligned_{fid}.apk"
+    signed_apk = f"{STORAGE_DIR}/repacked_{fid}.apk"
+    ks = f"{STORAGE_DIR}/dev.keystore"
+
+    d = subprocess.run(["apktool", "d", "-f", apk_path, "-o", work_dir], capture_output=True, text=True, timeout=180)
+    if d.returncode != 0:
+        return {"status": "error", "message": f"apktool decode failed: {d.stderr[-1000:]}"}
+
+    edits_made = 0
+    if new_app_name:
+        strings_xml = os.path.join(work_dir, "res", "values", "strings.xml")
+        if os.path.exists(strings_xml):
+            with open(strings_xml, "r", encoding="utf-8", errors="ignore") as sf:
+                sdata = sf.read()
+            import re
+            sdata_new, n = re.subn(r'(<string name="app_name">)(.*?)(</string>)', rf'\g<1>{new_app_name}\g<3>', sdata)
+            if n > 0:
+                with open(strings_xml, "w", encoding="utf-8") as sf:
+                    sf.write(sdata_new)
+                edits_made += n
+
+    if find_text:
+        for root, _, files in os.walk(work_dir):
+            for fn in files:
+                if fn.endswith((".xml", ".smali", ".json", ".html", ".txt")):
+                    fp = os.path.join(root, fn)
+                    try:
+                        with open(fp, "r", encoding="utf-8") as tf:
+                            txt = tf.read()
+                        if find_text in txt:
+                            with open(fp, "w", encoding="utf-8") as tf:
+                                tf.write(txt.replace(find_text, replace_text))
+                            edits_made += 1
+                    except Exception:
+                        pass
+
+    b = subprocess.run(["apktool", "b", work_dir, "-o", unsigned_apk], capture_output=True, text=True, timeout=180)
+    if b.returncode != 0 or not os.path.exists(unsigned_apk):
+        return {"status": "error", "message": f"apktool build failed: {b.stderr[-1000:]}"}
+
+    za = subprocess.run(["zipalign", "-f", "4", unsigned_apk, aligned_apk], capture_output=True, text=True, timeout=60)
+    align_target = aligned_apk if za.returncode == 0 and os.path.exists(aligned_apk) else unsigned_apk
+
+    if not os.path.exists(ks):
+        subprocess.run([
+            "keytool", "-genkey", "-v", "-keystore", ks, "-alias", "dev",
+            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+            "-storepass", "android", "-keypass", "android",
+            "-dname", "CN=UKEME,O=Dev,C=NG"
+        ], capture_output=True)
+
+    sg = subprocess.run([
+        "apksigner", "sign", "--ks", ks, "--ks-pass", "pass:android",
+        "--out", signed_apk, align_target
+    ], capture_output=True, text=True, timeout=60)
+    if sg.returncode != 0 or not os.path.exists(signed_apk):
+        return {"status": "error", "message": f"apksigner failed: {sg.stderr[-1000:]}"}
+
+    vf = subprocess.run(["apksigner", "verify", "--verbose", signed_apk], capture_output=True, text=True)
+
+    return {
+        "status": "success",
+        "file_path": signed_apk,
+        "type": "document",
+        "edits_made": edits_made,
+        "verified": vf.returncode == 0,
+        "signature_info": (vf.stdout + vf.stderr).strip()[:500],
+    }
+
+TOOL_DECLARATIONS[0]["functionDeclarations"].append({
+    "name": "repack_apk",
+    "description": "Decompile APK, optionally rename app or replace text, rebuild, zipalign, sign, and return installable APK.",
+    "parameters": {
+        "type": "OBJECT",
+        "properties": {
+            "apk_path": {"type": "STRING"},
+            "new_app_name": {"type": "STRING"},
+            "find_text": {"type": "STRING"},
+            "replace_text": {"type": "STRING"},
+        },
+        "required": ["apk_path"],
+    },
+})
