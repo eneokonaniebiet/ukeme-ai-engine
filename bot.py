@@ -1,3 +1,4 @@
+from health_server import start_health_server
 import base64
 import logging
 import os
@@ -130,6 +131,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Error processing request. Check Termux logs.")
 
 def main():
+    start_health_server()
     if not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Telegram bot configuration is missing.")
 
