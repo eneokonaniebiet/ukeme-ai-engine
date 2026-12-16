@@ -17,6 +17,8 @@ from tools.assistant_tools import (
     compile_binary,
     verify_file,
     apk_toolkit,
+    workspace_shell,
+    deliver_file,
 )
 
 load_dotenv()
@@ -100,7 +102,7 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
     generated_files = []
 
     async with httpx.AsyncClient(timeout=120) as client:
-        for _ in range(5):
+        for _ in range(15):
             payload = {
                 "system_instruction": {"parts": [{"text": UKEME_PERSONA}]},
                 "contents": contents,

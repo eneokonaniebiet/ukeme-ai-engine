@@ -203,12 +203,65 @@ def apk_toolkit(action: str, target_path: str) -> dict:
         ks = f"{STORAGE_DIR}/dev.keystore"
         if not os.path.exists(ks):
             subprocess.run(["keytool", "-genkey", "-v", "-keystore", ks, "-alias", "dev", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-storepass", "android", "-keypass", "android", "-dname", "CN=Dev,O=Local,C=NG"], capture_output=True)
+        aligned_apk = f"{STORAGE_DIR}/aligned_{fid}.apk"
+        za = subprocess.run(["zipalign", "-f", "4", target_path, aligned_apk], capture_output=True, text=True, timeout=60)
+        align_target = aligned_apk if za.returncode == 0 and os.path.exists(aligned_apk) else target_path
         signed_apk = f"{STORAGE_DIR}/signed_{fid}.apk"
-        p = subprocess.run(["apksigner", "sign", "--ks", ks, "--ks-pass", "pass:android", "--out", signed_apk, target_path], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["apksigner", "sign", "--ks", ks, "--ks-pass", "pass:android", "--out", signed_apk, align_target], capture_output=True, text=True, timeout=60)
+        if align_target != target_path and os.path.exists(align_target):
+            os.remove(align_target)
         return {"status": "success", "file_path": signed_apk, "type": "document"} if p.returncode == 0 else {"status": "error", "message": p.stderr[:1000]}
     return {"status": "error", "message": "Actions: decode, build, sign"}
 
 TOOL_DECLARATIONS[0]["functionDeclarations"].extend([
     {"name": "verify_file", "description": "Verify file integrity, SHA256/MD5 hashes, and APK cryptographic signatures.", "parameters": {"type": "OBJECT", "properties": {"file_path": {"type": "STRING"}}, "required": ["file_path"]}},
     {"name": "apk_toolkit", "description": "Decompile (decode), recompile (build), or cryptographically sign (sign) your own APK files.", "parameters": {"type": "OBJECT", "properties": {"action": {"type": "STRING"}, "target_path": {"type": "STRING"}}, "required": ["action", "target_path"]}}
+])
+
+
+def workspace_shell(cmd: str) -> dict:
+    os.makedirs(STORAGE_DIR, exist_ok=True)
+    p = subprocess.run(
+        cmd,
+        shell=True,
+        cwd=STORAGE_DIR,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    out = (p.stdout[-4000:] + "\n" + p.stderr[-2000:]).strip()
+    return {
+        "status": "success" if p.returncode == 0 else "error",
+        "exit_code": p.returncode,
+        "output": out or "(no output)",
+    }
+
+def deliver_file(file_path: str, file_type: str = "document") -> dict:
+    full_path = file_path if file_path.startswith(f"{STORAGE_DIR}/") else os.path.join(STORAGE_DIR, file_path)
+    if not os.path.exists(full_path):
+        return {"status": "error", "message": f"File not found: {full_path}"}
+    return {"status": "success", "file_path": full_path, "type": file_type}
+
+TOOL_DECLARATIONS[0]["functionDeclarations"].extend([
+    {
+        "name": "workspace_shell",
+        "description": "Execute a shell command inside the storage/ workspace to inspect, edit, build, or package files.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {"cmd": {"type": "STRING"}},
+            "required": ["cmd"],
+        },
+    },
+    {
+        "name": "deliver_file",
+        "description": "Send a finished file from storage/ directly to the user in Telegram.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "file_path": {"type": "STRING"},
+                "file_type": {"type": "STRING"},
+            },
+            "required": ["file_path"],
+        },
+    },
 ])
