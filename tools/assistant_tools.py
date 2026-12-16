@@ -135,8 +135,8 @@ def compile_binary(source_code: str, language: str = "c", target_os: str = "wind
         src = f"{STORAGE_DIR}/{name}_{fid}.{ext}"
         open(src, "w").write(source_code)
         cc = "c++" if ext == "cpp" else "cc"
-        if tgt == "windows": out, cmd = f"{STORAGE_DIR}/{name}.exe", ["zig", cc, "-target", "x86_64-windows-gnu", "-O2", src, "-o", f"{STORAGE_DIR}/{name}.exe"]
-        elif tgt == "linux": out, cmd = f"{STORAGE_DIR}/{name}_linux", ["zig", cc, "-target", "x86_64-linux-musl", "-O2", src, "-o", f"{STORAGE_DIR}/{name}_linux"]
+        if tgt == "windows": out, cmd = f"{STORAGE_DIR}/{name}.exe", ["python", "-m", "ziglang", cc, "-target", "x86_64-windows-gnu", "-O2", src, "-o", f"{STORAGE_DIR}/{name}.exe"]
+        elif tgt == "linux": out, cmd = f"{STORAGE_DIR}/{name}_linux", ["python", "-m", "ziglang", cc, "-target", "x86_64-linux-musl", "-O2", src, "-o", f"{STORAGE_DIR}/{name}_linux"]
         else: out, cmd = f"{STORAGE_DIR}/{name}_android", ["clang++" if ext=="cpp" else "clang", "-O2", src, "-o", f"{STORAGE_DIR}/{name}_android"]
     elif lang == "go":
         src = f"{STORAGE_DIR}/{name}_{fid}.go"
