@@ -11,15 +11,15 @@ async def generate_reply(message, history=None, media_b64=None, media_mime=None)
                 res["text"] = "Done. Here is your file."
             return res
     except Exception as e:
-        gemini_err = e
-        logging.warning(f"Gemini primary failed, failing over to DeepSeek: {e}")
+        gemini_err = str(e)
+        logging.warning(f"Gemini primary failed, failing over to DeepSeek: {gemini_err}")
 
-    # Auto-failover to DeepSeek for text/writing/coding/reasoning requests
     try:
         return await ask_deepseek(message, history=history)
     except Exception as ds_err:
-        logging.error(f"Both providers failed. Gemini: {gemini_err} | DeepSeek: {ds_err}")
+        ds_err_str = str(ds_err)
+        logging.error(f"Both providers failed. Gemini: {gemini_err} | DeepSeek: {ds_err_str}")
         return {
-            "text": "Engine hit a temporary API snag on both providers — send that again in a few seconds.",
+            "text": f"⚠️ Provider Error:\n• Gemini: {gemini_err[:250]}\n• DeepSeek: {ds_err_str[:250]}",
             "files": []
         }
