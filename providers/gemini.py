@@ -27,8 +27,10 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 from core.persona import UKEME_PERSONA
 
 FALLBACK_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3-flash-preview",
 ]
 
 SYSTEM_PROMPT = """
@@ -108,8 +110,7 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
                 "contents": contents,
                 "tools": TOOL_DECLARATIONS,
                 "generationConfig": {
-                    "temperature": 0.7,
-                    "maxOutputTokens": 4000
+                                        "maxOutputTokens": 4000
                 }
             }
 
