@@ -156,6 +156,10 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
                         res = verify_file(**args)
                     elif name == "apk_toolkit":
                         res = apk_toolkit(**args)
+                    elif name == "workspace_shell":
+                        res = workspace_shell(**args)
+                    elif name == "deliver_file":
+                        res = deliver_file(**args)
                     else:
                         res = {"error": f"Unknown tool {name}"}
 
