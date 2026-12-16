@@ -8,10 +8,21 @@ from providers.bytez import ask_bytez
 async def generate_reply(message, history=None, media_b64=None, media_mime=None):
     errors = []
     use_gemini_first = bool(media_b64 and os.getenv("GEMINI_API_KEY", "").strip())
-    order = ["gemini", "openrouter", "deepseek", "bytez"] if use_gemini_first else ["openrouter", "gemini", "deepseek", "bytez"]
+    order = ["gemini", "bytez", "openrouter", "deepseek"] if use_gemini_first else ["bytez", "openrouter", "gemini", "deepseek"]
 
     for provider in order:
-        if provider == "openrouter" and os.getenv("OPENROUTER_API_KEY", "").strip():
+        if provider == "bytez" and os.getenv("BYTEZ_API_KEY", "").strip():
+            try:
+                res = await ask_bytez(message, history=history)
+                if res and (res.get("text", "").strip() or res.get("files")):
+                    if not res.get("text", "").strip():
+                        res["text"] = "Done. Here is your file."
+                    return res
+            except Exception as e:
+                errors.append(f"Bytez: {str(e)[:200]}")
+                logging.warning(f"Bytez failed: {e}")
+
+        elif provider == "openrouter" and os.getenv("OPENROUTER_API_KEY", "").strip():
             try:
                 res = await ask_openrouter(message, history=history)
                 if res and (res.get("text", "").strip() or res.get("files")):
@@ -43,17 +54,6 @@ async def generate_reply(message, history=None, media_b64=None, media_mime=None)
             except Exception as e:
                 errors.append(f"DeepSeek: {str(e)[:200]}")
                 logging.warning(f"DeepSeek failed: {e}")
-
-        elif provider == "bytez" and os.getenv("BYTEZ_API_KEY", "").strip():
-            try:
-                res = await ask_bytez(message, history=history)
-                if res and (res.get("text", "").strip() or res.get("files")):
-                    if not res.get("text", "").strip():
-                        res["text"] = "Done. Here is your file."
-                    return res
-            except Exception as e:
-                errors.append(f"Bytez: {str(e)[:200]}")
-                logging.warning(f"Bytez failed: {e}")
 
     return {
         "text": "⚠️ Provider Error:\n" + ("\n".join(f"• {err}" for err in errors) or "• No API keys configured."),
