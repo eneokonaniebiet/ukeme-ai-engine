@@ -1,3 +1,4 @@
+from core.capabilities import CAPABILITIES_TEXT
 import os
 import asyncio
 import httpx
@@ -167,3 +168,8 @@ async def ask_gemini(message, history=None, media_b64=None, media_mime=None):
             contents.append({"role": "user", "parts": tool_responses})
 
     return {"text": "Task completed.", "files": generated_files}
+
+
+# Append 16-step workflow & boundaries to system prompt if defined
+if 'SYSTEM_PROMPT' in globals() and isinstance(SYSTEM_PROMPT, str):
+    SYSTEM_PROMPT = SYSTEM_PROMPT + '\n\n' + CAPABILITIES_TEXT

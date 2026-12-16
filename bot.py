@@ -17,6 +17,7 @@ from telegram.request import HTTPXRequest
 from config import TELEGRAM_BOT_TOKEN
 from providers.manager import generate_reply
 from core.memory import save_message, get_history, clear_history
+from core.capabilities import CAPABILITIES_TEXT
 
 logging.basicConfig(
     level=logging.WARNING,
@@ -29,13 +30,23 @@ os.makedirs("storage", exist_ok=True)
 def is_owner(user_id):
     return OWNER_ID.isdigit() and user_id == int(OWNER_ID)
 
+async def send_capabilities(update: Update):
+    clean_text = CAPABILITIES_TEXT.replace("**", "")
+    for i in range(0, len(clean_text), 4000):
+        await update.message.reply_text(clean_text[i:i + 4000])
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "UKEME AI is online. No fluff — send a task, link, image, voice note, video, or file.\n\n"
         "Commands:\n"
+        "/help - View full 16-step guide & capabilities\n"
         "/reset - Clear conversation memory\n"
         "/status - Check engine status"
     )
+    await send_capabilities(update)
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_capabilities(update)
 
 async def reset_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     clear_history(update.effective_user.id)
@@ -139,6 +150,7 @@ def main():
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).request(req).build()
 
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("reset", reset_command))
     app.add_handler(CommandHandler("status", status_command))
     app.add_handler(MessageHandler(

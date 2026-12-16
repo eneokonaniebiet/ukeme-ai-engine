@@ -1,3 +1,4 @@
+from core.capabilities import CAPABILITIES_TEXT
 import httpx
 from config import (
     DEEPSEEK_API_KEY,
@@ -47,3 +48,8 @@ async def ask_deepseek(message, history=None):
         data = response.json()
 
     return data["choices"][0]["message"]["content"]
+
+
+# Append 16-step workflow & boundaries to system prompt if defined
+if 'SYSTEM_PROMPT' in globals() and isinstance(SYSTEM_PROMPT, str):
+    SYSTEM_PROMPT = SYSTEM_PROMPT + '\n\n' + CAPABILITIES_TEXT
