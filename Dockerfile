@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg imagemagick pandoc clang golang openjdk-17-jre-headless \
+    ffmpeg imagemagick pandoc clang golang default-jre-headless \
     apktool apksigner curl xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
